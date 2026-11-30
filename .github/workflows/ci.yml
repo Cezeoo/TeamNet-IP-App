@@ -1,0 +1,62 @@
+# TeamNet CI/CD pipeline (GitHub Actions)
+#
+# What it does:
+#   1. On every push to any branch, and on every pull request into main,
+#      GitHub starts a fresh Ubuntu machine and runs the "tests" job:
+#        - installs Python and our requirements
+#        - checks the code for syntax errors and undefined names (flake8)
+#        - runs all automated tests (pytest)
+#      If any step fails, the job shows a red X and, because main is protected,
+#      the pull request cannot be merged.
+#   2. Only when a change reaches main AND the tests passed, the "package" job
+#      bundles the application into a downloadable zip (the "deploy" step).
+#
+# Results: open the repository's "Actions" tab.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requirements
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint (syntax errors and undefined names)
+        run: flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run automated tests
+        run: pytest -v
+
+  package:
+    needs: tests                      # only runs if every test passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Upload the application as a release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: teamnet-ip-app
+          path: |
+            *.py
+            requirements.txt
+            README.md
