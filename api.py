@@ -33,7 +33,7 @@ DETAILS_URL = "https://ipapi.co/{ip}/json/"        # {ip} is replaced with the a
 
 TIMEOUT = 8        # seconds to wait before giving up on one API call
 RETRIES = 3        # how many times to try ipapi.co before giving up
-RETRY_WAIT = 2     # seconds to wait after the 1st failure (then 4, then 6...)
+RETRY_WAIT = 5     # seconds to wait after the 1st failure (then 4, then 6...)
 
 # ipapi.co sometimes blocks the default "python-requests" name, so we send our own.
 HEADERS = {"User-Agent": "TeamNet-IP-App/2.0 (student project)"}
