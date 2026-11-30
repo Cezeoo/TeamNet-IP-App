@@ -1,49 +1,78 @@
-[README.md](https://github.com/user-attachments/files/34877171/README.md)
 # TeamNet – IPv4/IPv6 Address Application
 
-DEVASC Project Activity 3 (Option 2). A Python prototype that shows a network technician the computer's public IPv4 and IPv6 addresses, with location, country code, ISP and ASN for each.
+DEVASC Project Activities 3 and 4. Moved here from [godybok/TeamNet-IPv4-IPv6-Repository.](https://github.com/godybok/TeamNet-IPv4-IPv6-Repository.) (Activity 3) with its full history. A Python tool that shows a network technician the computer's local LAN address and its public IPv4 and IPv6 addresses, with location, country code, ISP and ASN for each.
+
+![CI](https://github.com/Cezeoo/TeamNet-IP-App/actions/workflows/ci.yml/badge.svg)
 
 ## Team
 
 | Member | Role |
 |---|---|
-| Brian Louis Ralleta | Scrum Master / Project Manager |
-| Gavin Adrian Santos | Recorder & Lead Python Developer (REST API integration) |
-| Andrei Hernandez | Repository Maintainer & UI/UX Lead (output formatting) |
+| Gavin Adrian Santos | Lead Python Developer & repository owner (new features, tests, GitHub Actions pipeline, branch protection) |
+| Brian Louis Ralleta | Scrum Master |
+| Andrei Hernandez | Repository Maintainer (Activity 3 repository); presenter |
 
 ## Setup and run
 
 ```
 pip install -r requirements.txt
-python ip_app.py
+python ip_app.py              # show the dashboard
+python ip_app.py --csv        # also save the results to ip_log.csv
+python ip_app.py --csv my.csv # save to another file
 ```
 
-## How it works
+## Features
 
-1. Asks **ipify** for the public IPv4 (`api.ipify.org`) and IPv6 (`api6.ipify.org`). If the network has no IPv6, that request fails and the app prints "Not available on this network".
-2. Sends each address to **ipapi.co** (`https://ipapi.co/<ip>/json/`) for city, region, country, country code, ISP (`org`) and ASN.
-3. Prints both results in one dashboard.
-
-We use two APIs because `ipapi.co/json/` on its own only returns one address, whichever one the connection happens to use.
-
-## Code layout
-
-| File | What it does | Owner / branch |
+| Feature | Added in | File |
 |---|---|---|
-| `api.py` | `get_public_ip()`, `get_ip_details()`. Only talks to the internet, never prints. | Gavin / `feature/api-integration` |
-| `display.py` | `print_ip_block()`, `print_dashboard()`. Only prints, never calls the internet. | Andrei / `feature/output-format` |
-| `ip_app.py` | `main()`: gets both addresses, looks up details, prints the dashboard. | Brian / `feature/main-app` |
+| Public IPv4 and IPv6 with location, ISP and ASN | Activity 3 | `api.py`, `display.py` |
+| Local LAN IP (e.g. 192.168.1.5) | Activity 4 | `api.py` → `get_local_ip()` |
+| Automatic retry when ipapi.co rate-limits or the connection drops (3 tries, waits 2s then 4s) | Activity 4 | `api.py` → `get_ip_details()` |
+| Save results to a CSV log | Activity 4 | `export.py`, `--csv` option |
 
-To show another field from ipapi.co (for example `timezone` or `postal`), add one `print` line in `print_ip_block()` in `display.py`. Full field list: https://ipapi.co/api/
+## Files
 
-## Known limits
+| File | What it does |
+|---|---|
+| `api.py` | Gets the data: ipify, ipapi.co and the local address. Never prints. |
+| `display.py` | Prints the dashboard. Never calls the internet. |
+| `export.py` | Writes results to a CSV file (adds rows, header only once). |
+| `ip_app.py` | Main program and the `--csv` option. |
+| `tests/` | Automated tests (pytest). |
+| `.github/workflows/ci.yml` | The GitHub Actions pipeline. |
 
-- ipapi.co's free tier allows about 1,000 lookups a day. When the limit is hit, the app still shows the addresses and says the details are unavailable.
-- Each API call waits up to 8 seconds before giving up.
+## Automated tests
 
-## Backlog (for Project Activity 4)
+```
+pip install -r requirements-dev.txt
+pytest -v
+```
 
-- Show local LAN IP (e.g. 192.168.x.x) next to the public IP
-- Save results to a text or CSV log file
+The tests never use the real internet. They replace the API calls with fake replies ("mocks"), so they give the same result every time and don't use up ipapi.co's daily limit.
+
+- `tests/test_smoke.py`: basics that must always work (TC-00a–c)
+- `tests/test_api.py`: public IPs, retry and local IP (TC-01–10)
+- `tests/test_display_export.py`: dashboard, CSV export and the whole app (TC-11–18)
+
+## CI/CD pipeline (GitHub Actions)
+
+`.github/workflows/ci.yml` runs automatically:
+
+1. **On every push to any branch and every pull request into main**, job `tests`:
+   install Python 3.12 → install requirements → flake8 (syntax errors, undefined names) → `pytest -v`.
+2. **Only after a change reaches main and the tests passed**, job `package` uploads the app as a downloadable zip (Actions tab → the run → Artifacts).
+
+`main` is protected (Settings → Branches): a pull request can only be merged when the `tests` check passes.
+
+## How to add a feature
+
+1. Make a branch from main.
+2. Change the code and add a test for the new behaviour in `tests/`.
+3. Open a pull request. Wait for the green check, get a review, then merge.
+
+## Backlog
+
 - Simple GUI with Tkinter or Flask
-- Automatic retry when ipapi.co rate-limits
+- Look up any IP address typed in by the technician
+- Show local IPv6 (link-local) address
+- Run the tests on more Python versions (matrix build)
